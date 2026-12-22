@@ -23,7 +23,6 @@
 
 package btw.lowercase.skyboxify.command;
 
-import btw.lowercase.skyboxify.SkyboxifyClient;
 import btw.lowercase.skyboxify.SkyboxifyInfo;
 import btw.lowercase.skyboxify.api.SkyboxifyImpl;
 import btw.lowercase.skyboxify.skybox.impl.SkyLayer;
@@ -36,7 +35,6 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.serialization.JsonOps;
-
 import net.minecraft.client.Minecraft;
 import net.ornithemc.osl.commands.api.client.ClientCommands;
 import net.ornithemc.osl.commands.api.client.command.ClientCommandSource;
@@ -51,27 +49,27 @@ public class SkyboxifyCommand extends LiteralArgumentBuilder<ClientCommandSource
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public SkyboxifyCommand() {
-        super("skyboxify");
+        super(SkyboxifyInfo.MOD_ID);
         executes(this)
-                // TODO: .then(ClientCommands.literal("debug").executes(new Debug()))
+                .then(ClientCommands.literal("debug").executes(new Debug()))
                 .then(ClientCommands.literal("dump").executes(new Dump()));
     }
 
     @Override
     public int run(final CommandContext<ClientCommandSource> context) {
         final Minecraft minecraft = context.getSource().getMinecraft();
-        SkyboxifyClient.schedule(() -> minecraft.openScreen(SkyboxifyImpl.getInstance().getConfigScreen(minecraft.screen)));
+        minecraft.schedule(() -> minecraft.openScreen(SkyboxifyImpl.getInstance().getConfigScreen(minecraft.screen)));
         return Command.SINGLE_SUCCESS;
     }
 
-    /*private static class Debug implements Command<ClientCommandSource> {
+    private static class Debug implements Command<ClientCommandSource> {
         @Override
         public int run(final CommandContext<ClientCommandSource> context) {
             final Minecraft minecraft = context.getSource().getMinecraft();
-            SkyboxifyClient.schedule(() -> minecraft.openScreen(new SkyboxListScreen(minecraft.gui.screen(), SkyboxifyImpl.skyboxManager().getLoadedSkies())));
+            // minecraft.schedule(() -> minecraft.openScreen(new SkyboxListScreen(minecraft.gui.screen(), SkyboxifyImpl.skyboxManager().getLoadedSkies())));
             return Command.SINGLE_SUCCESS;
         }
-    }*/
+    }
 
     private static class Dump implements Command<ClientCommandSource> {
         @Override
