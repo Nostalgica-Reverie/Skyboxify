@@ -40,6 +40,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
 import net.minecraft.world.level.dimension.DimensionType;
+import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -48,8 +49,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.Objects;
 
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer_SkyEvents {
@@ -65,12 +64,25 @@ public abstract class MixinLevelRenderer_SkyEvents {
         skyboxify$renderer = new SkyboxRenderer(this.minecraft.getMainRenderTarget());
     }
 
+    @Unique
+    private static @Nullable SkyboxRenderState skyboxify$renderSkybox(final SkyRenderState state) {
+        final SkyboxManager manager = SkyboxifyImpl.skyboxManager();
+        if (!manager.isEnabled()) {
+            return null;
+        }
+
+        final SkyboxRenderState skyboxState = state.getData(SkyboxRenderState.STATE);
+        if (skyboxState == null) {
+            return null;
+        }
+
+        manager.render(skyboxify$renderer, skyboxState);
+        return skyboxState;
+    }
+
     @Inject(method = "method_62215", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderEndSky()V", shift = At.Shift.AFTER))
     private static void skyboxify$renderEndSkyboxes(final CallbackInfo ci, @Local(argsOnly = true, ordinal = 0) final SkyRenderState state) {
-        final SkyboxManager manager = SkyboxifyImpl.skyboxManager();
-        if (manager.isEnabled()) {
-            manager.render(skyboxify$renderer, Objects.requireNonNull(state.getData(SkyboxRenderState.STATE)));
-        }
+        skyboxify$renderSkybox(state);
     }
 
     @WrapWithCondition(method = "method_62215", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderSkyDisc(I)V"))
@@ -85,14 +97,11 @@ public abstract class MixinLevelRenderer_SkyEvents {
 
     @WrapWithCondition(method = "method_62215", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderSunMoonAndStars(Lcom/mojang/blaze3d/vertex/PoseStack;FFFLnet/minecraft/world/level/MoonPhase;FF)V"))
     private static boolean skyboxify$renderSkyboxes(final SkyRenderer instance, final PoseStack poseStack, final float sunAngle, final float moonAngle, final float starAngle, final MoonPhase moonPhase, final float rainBrightness, final float starBrightness, @Local(argsOnly = true, ordinal = 0) final SkyRenderState state) {
-        final SkyboxManager manager = SkyboxifyImpl.skyboxManager();
-        if (manager.isEnabled()) {
-            final SkyboxRenderState skyboxState = Objects.requireNonNull(state.getData(SkyboxRenderState.STATE));
-            manager.render(skyboxify$renderer, skyboxState);
-            return !skyboxState.dimension().equals(Level.NETHER);
-        } else {
+        final @Nullable SkyboxRenderState skyboxState = skyboxify$renderSkybox(state);
+        if (skyboxState == null) {
             return true;
         }
+        return !skyboxState.dimension().equals(Level.NETHER);
     }
 
     @WrapWithCondition(method = "method_62215", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderDarkDisc()V"))
